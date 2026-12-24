@@ -48,4 +48,28 @@ po/*~
 # RStudio Connect folder
 rsconnect/
 
+# WorkBuddy project data (local only)
 .workbuddy/
+
+# R runtime / plot side effects
+Rplots.pdf
+Rplots.svg
+*.log
+*.tmp
+*.bak
+
+# Office lock / temp files
+~$*
+*.~lock.*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
