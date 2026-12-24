@@ -1,0 +1,69 @@
+---
+title: "2026 年前 11 个月我国货物贸易简报"
+author: "示例作者　2024000000"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      fig.width = 7, fig.height = 4.5)
+library(openxlsx); library(dplyr); library(ggplot2); library(tidyr)
+外贸 <- read.xlsx("外贸前11月.xlsx")
+金额 <- function(k) 外贸$金额[外贸$类别 == k & 外贸$维度 == "总体"]
+同比 <- function(k) 外贸$同比[外贸$类别 == k & 外贸$维度 == "总体"]
+总值 <- 金额("前11月进出口")
+来源 <- "数据来源：海关总署 2026-12-08 发布，转引自新华网"
+```
+
+## 一、总体情况
+前 11 个月进出口 `r 总值` 万亿元，贸易顺差
+`r 金额("前11月出口") - 金额("前11月进口")` 万亿元；
+进口增速比出口快 `r 同比("前11月进口") - 同比("前11月出口")` 个百分点。
+
+```{r 图1}
+对比 <- 外贸 %>%
+  filter(维度 == "总体", 类别 %in% c("前11月出口", "前11月进口")) %>%
+  mutate(去年同期 = round(金额 / (1 + 同比 / 100), 2)) %>%
+  select(类别, 今年 = 金额, 去年同期) %>%
+  pivot_longer(c(今年, 去年同期), names_to = "时期", values_to = "金额")
+ggplot(对比, aes(x = 类别, y = 金额, fill = 时期)) +
+  geom_col(position = "dodge") +
+  labs(title = "前 11 个月进出口：今年与去年同期", x = NULL, y = "万亿元",
+       caption = paste0(来源, "；去年同期为按同比增速倒推的估算值")) +
+  theme_bw(base_family = "SimSun")
+```
+
+## 二、贸易方式
+```{r 图2}
+方式 <- 外贸 %>% filter(维度 == "贸易方式") %>% select(类别, 金额)
+方式 <- rbind(方式, data.frame(类别 = "其他", 金额 = 总值 - sum(方式$金额)))
+方式$占比 <- round(方式$金额 / 总值 * 100, 1)
+ggplot(方式, aes(x = reorder(类别, -金额), y = 金额)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = paste0(占比, "%")), vjust = -0.3) +
+  labs(title = "前 11 个月进出口的贸易方式构成", x = NULL, y = "万亿元",
+       caption = paste0(来源, "；「其他」= 总值减去三项之和")) +
+  theme_bw(base_family = "SimSun")
+```
+
+## 三、贸易伙伴
+```{r 图3}
+伙伴 <- 外贸 %>% filter(维度 == "贸易伙伴")
+ggplot(伙伴, aes(x = reorder(类别, 同比), y = 同比)) +
+  geom_col(fill = "tomato") +
+  geom_hline(yintercept = 同比("前11月进出口"), linetype = "dashed") +
+  coord_flip() +
+  labs(title = "主要贸易伙伴的进出口同比增速", x = NULL, y = "同比增速（%）",
+       caption = paste0(来源, "；虚线为全国整体增速；",
+                        "「一带一路」包含东盟，各项不可相加")) +
+  theme_bw(base_family = "SimSun")
+```
+
+```{r 表1}
+外贸 %>%
+  filter(维度 == "外贸主体") %>%
+  mutate(去年同期 = round(金额 / (1 + 同比 / 100), 2),
+         增量 = round(金额 - 去年同期, 2)) %>%
+  select(类别, 金额, 去年同期, 增量, 同比) %>%
+  knitr::kable(caption = "表 1　不同外贸主体进出口（万亿元，同比 %）")
+```

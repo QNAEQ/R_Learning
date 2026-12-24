@@ -1,0 +1,129 @@
+---
+title: "经统 2401 班期末成绩分析"
+author: "张三　学号 2024030101"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+  pdf_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+# include=FALSE：这一块代码和结果都不出现在报告里，专门用来做准备工作
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 7, fig.height = 4.5)
+library(openxlsx)
+library(dplyr)
+library(ggplot2)
+library(readxl)
+df <- read_xlsx("students.xlsx")
+```
+
+## 一、数据来源与说明
+
+本报告使用经统 2401 班 `r nrow(df)` 名学生的期末成绩数据,
+包含语文、数学、英语三科分数。
+
+数据中存在 `r sum(is.na(df))` 个缺失值（学生缺考），
+下文所有均值计算均已剔除缺失值，并在图注中标明实际样本量。
+
+> 上面这两段里的 `` `r knitr::inline_expr("nrow(df)")` `` 叫「行内代码」。
+> 它会被替换成真实的计算结果。这样一来，数据换了，正文里的数字自动跟着变，
+> 不需要手工去改 —— 这正是 R Markdown 最大的价值。
+
+## 二、总体情况
+
+```{r 描述统计}
+df %>%
+  summarise(人数 = n(),
+            语文 = round(mean(语文, na.rm = TRUE), 1),
+            数学 = round(mean(数学, na.rm = TRUE), 1),
+            英语 = round(mean(英语, na.rm = TRUE), 1))
+```
+
+用 `knitr::kable()` 可以把表格排得更好看：
+
+```{r 描述统计_美化}
+tab <- df %>%
+  summarise(人数 = n(),
+            语文均分 = round(mean(语文, na.rm = TRUE), 1),
+            数学均分 = round(mean(数学, na.rm = TRUE), 1),
+            英语均分 = round(mean(英语, na.rm = TRUE), 1))
+knitr::kable(tab, caption = "三科成绩总体情况")
+```
+
+## 三、成绩分布
+
+下图展示数学成绩的分布情况。注意这一块用了 `echo=FALSE`，
+所以报告里只出现图，不出现代码 —— 这是给非技术读者看报告时的标准做法。
+
+```{r 数学分布图, echo=FALSE}
+ggplot(df, aes(x = 数学)) +
+  geom_histogram(binwidth = 5, fill = "steelblue", color = "white") +
+  labs(title = "数学成绩分布",
+       subtitle = "组距 5 分",
+       x = "分数", y = "人数",
+       caption = paste0("数据来源：班级期末成绩表；n = ", sum(!is.na(df$数学)))) +
+  theme_bw()
+```
+
+## 四、男女成绩对比
+
+```{r 男女对比图, echo=FALSE}
+长表 <- df %>%
+  tidyr::pivot_longer(cols = c(语文, 数学, 英语),
+                      names_to = "科目", values_to = "分数")
+长表$科目 <- factor(长表$科目, levels = c("语文", "数学", "英语"))
+
+ggplot(长表, aes(x = 科目, y = 分数, fill = 性别)) +
+  geom_boxplot() +
+  labs(title = "男女三科成绩对比",
+       x = "科目", y = "分数",
+       caption = "数据来源：班级期末成绩表；n = 118（2 人缺考未计入）") +
+  theme_bw()
+```
+
+```{r 男女均分表}
+knitr::kable(
+  长表 %>%
+    group_by(性别, 科目) %>%
+    summarise(实考人数 = sum(!is.na(分数)),
+              均分 = round(mean(分数, na.rm = TRUE), 1),
+              .groups = "drop") %>%
+    tidyr::pivot_wider(names_from = 科目, values_from = c(实考人数, 均分)),
+  caption = "男女三科平均分对比"
+)
+```
+
+## 五、语文与数学的关系
+
+```{r 回归图, echo=FALSE}
+ggplot(df, aes(x = 语文, y = 数学)) +
+  geom_point(size = 2, color = "steelblue", alpha = 0.8) +
+  geom_smooth(method = "lm", formula = y ~ x, color = "tomato") +
+  labs(title = "语文成绩与数学成绩的关系",
+       x = "语文", y = "数学",
+       caption = "灰带为 95% 置信区间；n = 39（1 人语文缺考未计入）") +
+  theme_bw()
+```
+
+```{r 回归模型}
+fit <- lm(数学 ~ 语文, data = df)
+summary(fit)
+```
+
+**结果解读：**语文成绩每提高 1 分，数学成绩平均变化
+`r round(coef(fit)[2], 3)` 分，模型的 R² 为
+`r round(summary(fit)$r.squared, 3)`。
+
+需要说明的是，这只是一种统计关联，**不能据此认为"提高语文成绩能带来数学成绩提升"**。
+两科成绩同时受学习习惯、投入时间等因素影响，这些因素并未纳入模型。
+
+## 六、结论
+
+1. 本班三科成绩总体处于中等偏上水平，数学的分化程度大于语文和英语。
+2. 男女生在三科上的表现差异不大，箱体重叠明显。
+3. 语文与数学成绩之间存在正相关，但相关强度有限，不足以支持因果推断。
+
+**局限：**样本仅 40 人且来自单一班级，结论不宜外推到其他班级或年级；
+另有 2 名学生缺考，其成绩水平未知，可能对均值产生影响。

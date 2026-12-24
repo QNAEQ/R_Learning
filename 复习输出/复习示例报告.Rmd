@@ -1,0 +1,33 @@
+---
+title: "期末复习 R Markdown 示例报告"
+author: "R 语言期末复习"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 7, fig.height = 4.5)
+library(ggplot2)
+dat <- read.csv("D:/UserFiles/Desktop/Computer/R_Learning/复习示例数据/students.csv", fileEncoding = "UTF-8", check.names = FALSE)
+```
+
+## 一、数据概况
+
+本班共 `r nrow(dat)` 名学生，数学平均分为 `r round(mean(dat$数学, na.rm = TRUE), 1)` 分。
+
+### 数学成绩分布
+
+```{r hist, echo=FALSE}
+dat %>% ggplot(aes(x = 数学)) + geom_histogram(binwidth = 5, fill = "steelblue", color = "white") + labs(title = "数学成绩分布", x = "分数", y = "人数") + theme_bw()
+```
+
+### 三科均分表
+
+```{r table}
+tab <- data.frame(科目 = c('语文', '数学', '英语'), 均分 = c(round(mean(dat$语文, na.rm = TRUE), 1), round(mean(dat$数学, na.rm = TRUE), 1), round(mean(dat$英语, na.rm = TRUE), 1)))
+knitr::kable(tab, caption = '三科平均分（缺失值不计入）')
+```
+
+## 二、结论
+
+数学成绩中位数为 `r round(median(dat$数学, na.rm = TRUE), 1)` 分；共有 `r sum(is.na(dat$语文)) + sum(is.na(dat$英语))` 个缺考成绩。
